@@ -1,0 +1,110 @@
+name: msoa-lab
+services:
+  eureka:
+    build: {context: ./infra/eureka, dockerfile: ../Service.Dockerfile}
+    ports: ["127.0.0.1:8761:8761"]
+  gateway:
+    build: {context: ./infra/gateway, dockerfile: ../Service.Dockerfile}
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+    depends_on: [eureka]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8180}:8080"]
+  kafka-volume-init:
+    image: apache/kafka:3.9.1
+    user: "0:0"
+    entrypoint: ["chown", "1000:1000", "/data"]
+    volumes: [kafka-data:/data]
+  kafka:
+    image: apache/kafka:3.9.1
+    depends_on: {kafka-volume-init: {condition: service_completed_successfully}}
+    ports: ["127.0.0.1:${KAFKA_PORT:-19092}:9092"]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-19092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes: [kafka-data:/tmp/kraft-combined-logs]
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 15
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on: {kafka: {condition: service_healthy}}
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        for topic in orders payments shipments; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1 --config retention.ms=604800000
+        done
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports: ["127.0.0.1:5672:5672","127.0.0.1:15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: lab
+      RABBITMQ_DEFAULT_PASS: ${LAB_RABBIT_PASSWORD:-local-rabbit-test}
+    volumes: [rabbit-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD","rabbitmq-diagnostics","-q","ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  rabbit-init:
+    image: curlimages/curl:8.12.1
+    depends_on: {rabbitmq: {condition: service_healthy}}
+    environment:
+      RABBIT_PASS: ${LAB_RABBIT_PASSWORD:-local-rabbit-test}
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        curl --retry 15 --retry-all-errors --retry-delay 2 -fsS -u "lab:$$RABBIT_PASS" -X PUT -H 'Content-Type: application/json' -d '{"durable":true,"auto_delete":false,"arguments":{}}' http://rabbitmq:15672/api/queues/%2F/shipping_requests
+  mysql:
+    profiles: [orders]
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: orders_db
+      MYSQL_USER: orders_lab
+      MYSQL_PASSWORD: ${LAB_DB_PASSWORD:-local-orders-test}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  order:
+    profiles: [orders]
+    build: {context: ./order/order, dockerfile: ../../infra/Service.Dockerfile}
+    environment:
+      SPRING_PROFILES_ACTIVE: lab
+      DB_URL: jdbc:mysql://mysql:3306/orders_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: orders_lab
+      DB_PASSWORD: ${LAB_DB_PASSWORD:-local-orders-test}
+      EUREKA_URL: http://eureka:8761/eureka/
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      INVENTORY_GRPC_TARGET: ${INVENTORY_GRPC_TARGET:-inventory:50051}
+      SERVICES_CATALOG_URL: ${CATALOG_URL:-http://catalog:8082}
+      SERVICES_INVENTORY_URL: ${INVENTORY_URL:-http://inventory:8083}
+      SERVICES_SHIPPING_URL: ${SHIPPING_URL:-http://shipping:8086}
+    depends_on:
+      mysql: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      eureka: {condition: service_started}
+    expose: ["8084"]
+volumes:
+  kafka-data:
+  rabbit-data:
+  mysql-data:
+
