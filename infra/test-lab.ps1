@@ -14,13 +14,11 @@ try {
             break
         } catch { Start-Sleep -Seconds 2 }
     }
-    if (!$ready) { throw 'Gateway ne trouve pas Orders dans Eureka.' }
-    $registry = Invoke-RestMethod 'http://localhost:8761/eureka/apps/ORDER' -Headers @{ Accept='application/json' }
-    if ('UP' -notin @($registry.application.instance.status)) { throw 'Orders absent du registre.' }
+    if (!$ready) { throw 'Orders inaccessible via Gateway.' }
 
     $sample = Invoke-RestMethod "$edge/api/orders/order-demo-001"
-    if ($sample.id -ne 'order-demo-001') { throw 'Commande de démonstration introuvable via Gateway.' }
-    Write-Output "OK | Eureka ORDER UP | Gateway GET /api/orders/order-demo-001 | $($sample.status)"
+    if ($sample.id -ne 'order-demo-001') { throw 'Commande de dï¿½monstration introuvable via Gateway.' }
+    Write-Output "OK | Gateway GET /api/orders/order-demo-001 | $($sample.status)"
     if (!$Full) { return }
 
     $request = @{userId=$user; customer=@{name='Test';address='1 rue Test';city='Rabat'}; items=@(@{productId=1;quantity=100000})}
@@ -64,5 +62,5 @@ try {
         $delivery = Invoke-RestMethod "$uri/get" @opts -Method Post -Body '{"count":1,"ackmode":"ack_requeue_false","encoding":"auto","truncate":10000}'
         if (($delivery[0].payload | ConvertFrom-Json).messageId -ne $user) { throw 'Message RabbitMQ incorrect.' }
     } finally { $null = Invoke-RestMethod $uri -Headers $headers -Method Delete }
-    Write-Output "OK | Eureka, Gateway, stock, cycle Orders, rejeu Kafka et livraison RabbitMQ | $($order.id)"
+    Write-Output "OK | Gateway, stock, cycle Orders, rejeu Kafka et livraison RabbitMQ | $($order.id)"
 } finally { Pop-Location }

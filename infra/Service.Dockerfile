@@ -6,4 +6,5 @@ RUN --mount=type=cache,target=/root/.m2,sharing=shared mvn -B -ntp package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /project/target/*.jar app.jar
+EXPOSE 8080
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=65","-jar","app.jar"]

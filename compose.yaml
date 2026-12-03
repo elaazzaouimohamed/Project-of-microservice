@@ -1,13 +1,11 @@
 name: msoa-lab
 services:
-  eureka:
-    build: {context: ./infra/eureka, dockerfile: ../Service.Dockerfile}
-    ports: ["127.0.0.1:8761:8761"]
+  frontend:
+    image: mohamedelaazzaoui00/project-of-microservice:frontend-v1.0.0
+    depends_on: [gateway]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
   gateway:
-    build: {context: ./infra/gateway, dockerfile: ../Service.Dockerfile}
-    environment:
-      EUREKA_URL: http://eureka:8761/eureka/
-    depends_on: [eureka]
+    image: mohamedelaazzaoui00/project-of-microservice:gateway-v1.0.0
     ports: ["127.0.0.1:${GATEWAY_PORT:-8180}:8080"]
   kafka-volume-init:
     image: apache/kafka:3.9.1
@@ -71,7 +69,6 @@ services:
       - |
         curl --retry 15 --retry-all-errors --retry-delay 2 -fsS -u "lab:$$RABBIT_PASS" -X PUT -H 'Content-Type: application/json' -d '{"durable":true,"auto_delete":false,"arguments":{}}' http://rabbitmq:15672/api/queues/%2F/shipping_requests
   mysql:
-    profiles: [orders]
     image: mysql:8.4
     environment:
       MYSQL_DATABASE: orders_db
@@ -85,14 +82,12 @@ services:
       timeout: 5s
       retries: 40
   order:
-    profiles: [orders]
-    build: {context: ./order/order, dockerfile: ../../infra/Service.Dockerfile}
+    image: mohamedelaazzaoui00/project-of-microservice:order-v1.0.0
     environment:
       SPRING_PROFILES_ACTIVE: lab
       DB_URL: jdbc:mysql://mysql:3306/orders_db?allowPublicKeyRetrieval=true&useSSL=false
       DB_USER: orders_lab
       DB_PASSWORD: ${LAB_DB_PASSWORD:-local-orders-test}
-      EUREKA_URL: http://eureka:8761/eureka/
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       INVENTORY_GRPC_TARGET: ${INVENTORY_GRPC_TARGET:-inventory:50051}
       SERVICES_CATALOG_URL: ${CATALOG_URL:-http://catalog:8082}
@@ -101,7 +96,6 @@ services:
     depends_on:
       mysql: {condition: service_healthy}
       kafka-init: {condition: service_completed_successfully}
-      eureka: {condition: service_started}
     expose: ["8084"]
 volumes:
   kafka-data:

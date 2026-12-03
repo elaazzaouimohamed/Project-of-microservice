@@ -1,6 +1,9 @@
 package eco.tp1.gateway;
 
 import java.util.Map;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import org.springframework.http.HttpStatus;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -22,7 +25,18 @@ public class GatewayErrors implements WebExceptionHandler {
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable error) {
         var response = exchange.getResponse();
-        if (response.isCommitted() || !(error instanceof ResponseStatusException ex)) {
+        if (response.isCommitted()) {
+            return Mono.error(error);
+        }
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof UnknownHostException || error instanceof UnknownHostException
+                || cause instanceof ConnectException || error instanceof ConnectException) {
+            error = new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable.", error);
+        }
+        if (!(error instanceof ResponseStatusException ex)) {
             return Mono.error(error);
         }
         var status = ex.getStatusCode();
