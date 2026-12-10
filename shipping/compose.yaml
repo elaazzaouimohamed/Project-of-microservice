@@ -17,7 +17,7 @@ services:
 
   shipping:
     build: .
-    image: ${SHIPPING_IMAGE:-shipping:v1.0.0}
+    image: ${SHIPPING_IMAGE:-hajarkobi/project-of-microservice:shipping-v1.0.0}
     environment:
       SPRING_PROFILES_ACTIVE: lab
       SERVER_PORT: "8086"
