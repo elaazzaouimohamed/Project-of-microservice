@@ -1,0 +1,46 @@
+services:
+  shipping-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: shipping_db
+      MYSQL_USER: shipping_lab
+      MYSQL_PASSWORD: ${LAB_DB_PASSWORD:-local-shipping-test}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - shipping-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    networks: [msoa]
+
+  shipping:
+    build: .
+    image: ${SHIPPING_IMAGE:-hajarkobi/project-of-microservice:shipping-v1.0.0}
+    environment:
+      SPRING_PROFILES_ACTIVE: lab
+      SERVER_PORT: "8086"
+      DB_URL: jdbc:mysql://shipping-db:3306/shipping_db?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      DB_USER: shipping_lab
+      DB_PASSWORD: ${LAB_DB_PASSWORD:-local-shipping-test}
+      SERVICES_ORDERS_URL: ${ORDERS_URL:-http://order:8084}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      SPRING_RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-lab}
+      SPRING_RABBITMQ_PASSWORD: ${LAB_RABBIT_PASSWORD:-local-rabbit-test}
+    depends_on:
+      shipping-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SHIPPING_PORT:-8086}:8086"
+    networks: [msoa]
+
+volumes:
+  shipping-mysql-data:
+
+networks:
+  msoa:
+    external: true
+    name: msoa-lab_default
