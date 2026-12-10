@@ -1,0 +1,14 @@
+node_modules/
+tests/
+.env
+.env.*
+.git/
+.gitignore
+.gitkeep
+README.md
+README-*.md
+*.log
+coverage/
+data/*.db
+data/*.db-shm
+data/*.db-wal

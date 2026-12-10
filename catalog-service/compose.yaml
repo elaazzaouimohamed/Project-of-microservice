@@ -1,0 +1,20 @@
+services:
+  catalog-service:
+    image: redlerty/catalog-service:1.0
+    container_name: catalog-compose-test
+    restart: unless-stopped
+
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8082"
+      FRONTEND_ORIGIN: "http://localhost:5173"
+
+    ports:
+      - "8082:8082"
+
+    volumes:
+      - catalog_data:/app/data
+
+volumes:
+  catalog_data:
+    name: catalog_data
