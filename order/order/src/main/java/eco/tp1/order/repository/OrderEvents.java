@@ -8,6 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.core.env.Environment;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -19,13 +20,33 @@ public class OrderEvents {
     private final JdbcClient jdbc;
     private final KafkaTemplate<String, String> kafka;
 
-    public OrderEvents(JdbcClient jdbc, KafkaTemplate<String, String> kafka) {
+    private final boolean postgres;
+
+    public OrderEvents(JdbcClient jdbc, KafkaTemplate<String, String> kafka, Environment environment) {
+        postgres = environment.matchesProfiles("postgres");
         this.jdbc = jdbc;
         this.kafka = kafka;
     }
 
-    // Called in the MySQL transaction that applies the order change.
+    // Called in the transaction that applies the order change.
     public void record(String id, String type) {
+        if (postgres) {
+            if (!"OrderCreated".equals(type)) {
+                jdbc.sql("UPDATE orders SET version = version + 1 WHERE id = :id").param("id", id).update();
+            }
+            jdbc.sql("""
+                    INSERT INTO order_event_outbox (order_id, payload)
+                    SELECT id, jsonb_build_object(
+                        'eventId', :eventId, 'orderId', id, 'type', :type,
+                        'eventType', :eventType, 'occurredAt', :at,
+                        'userId', user_id, 'total', total, 'currency', 'MAD',
+                        'status', status, 'version', version)
+                    FROM orders WHERE id = :id
+                    """).param("id", id).param("type", type)
+                    .param("eventType", "ORDER_" + type.substring("Order".length()).toUpperCase(java.util.Locale.ROOT))
+                    .param("at", Instant.now().toString()).param("eventId", UUID.randomUUID().toString()).update();
+            return;
+        }
         jdbc.sql("""
                 INSERT INTO order_event_outbox (order_id, payload)
                 SELECT id, JSON_MERGE_PATCH(

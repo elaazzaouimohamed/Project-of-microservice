@@ -142,6 +142,19 @@ public class OrderService {
         return getOrder(id);
     }
 
+    /** Only a definitive refusal can compensate a pending payment. */
+    @Transactional
+    public Order paymentFailed(String id) {
+        Order order = getOrder(id);
+        if (order.status() == OrderStatus.CANCELLED) {
+            return order;
+        }
+        if (order.status() != OrderStatus.PENDING_PAYMENT) {
+            throw ApiException.conflict("Payment is no longer pending.");
+        }
+        return cancel(order);
+    }
+
     /**
      * Cancellation is allowed from PENDING_PAYMENT or PAID, and only if the shipment (if any) has not left.
      * The status is switched first (compare-and-set) so that a double cancellation cannot release twice;
@@ -149,7 +162,11 @@ public class OrderService {
      */
     @Transactional
     public Order cancelOrder(String id) {
-        Order order = getOrder(id);
+        return cancel(getOrder(id));
+    }
+
+    private Order cancel(Order order) {
+        String id = order.id();
         OrderStatus previous = order.status();
 
         if (!previous.isCancellable()) {

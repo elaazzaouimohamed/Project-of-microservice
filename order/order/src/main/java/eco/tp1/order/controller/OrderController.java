@@ -48,6 +48,11 @@ public class OrderController {
         return service.updateStatus(id, request.status());
     }
 
+    @PostMapping("/{id}/payment-failed")
+    public Order paymentFailed(@PathVariable String id) {
+        return service.paymentFailed(id);
+    }
+
     @PostMapping("/{id}/cancel")
     public Order cancel(@PathVariable String id) {
         return service.cancelOrder(id);

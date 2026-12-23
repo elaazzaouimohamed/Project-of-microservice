@@ -75,14 +75,21 @@ public class OrderRepository {
      * Compare-and-set: the status changes only if it still equals {@code expected}.
      * Guarantees that two concurrent requests (e.g. a double cancellation) cannot both succeed.
      */
+    @Transactional
     public boolean updateStatus(String id, OrderStatus expected, OrderStatus next) {
         int rows = jdbc.sql("UPDATE orders SET status = :next WHERE id = :id AND status = :expected")
                 .param("next", next.name())
                 .param("id", id)
                 .param("expected", expected.name())
                 .update();
-        if (rows == 1 && (next == OrderStatus.PAID || next == OrderStatus.CANCELLED)) {
-            events.ifPresent(outbox -> outbox.record(id, next == OrderStatus.PAID ? "OrderPaid" : "OrderCancelled"));
+        if (rows == 1) {
+            events.ifPresent(outbox -> outbox.record(id, switch (next) {
+                case PAID -> "OrderPaid";
+                case SHIPPED -> "OrderShipped";
+                case DELIVERED -> "OrderDelivered";
+                case CANCELLED -> "OrderCancelled";
+                case PENDING_PAYMENT -> throw new IllegalStateException("Invalid return to pending payment");
+            }));
         }
         return rows == 1;
     }
