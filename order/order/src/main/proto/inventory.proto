@@ -1,0 +1,16 @@
+syntax = "proto3";
+package inventory;
+option java_package = "eco.tp1.order.grpc";
+option java_multiple_files = true;
+
+service InventoryService {
+  rpc CheckAvailability(AvailabilityRequest) returns (AvailabilityResponse);
+}
+message AvailabilityRequest {
+  string productId = 1;
+  int32 quantity = 2;
+}
+message AvailabilityResponse {
+  bool available = 1;
+  int32 availableQuantity = 2;
+}

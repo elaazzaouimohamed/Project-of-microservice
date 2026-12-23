@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS order_event_outbox (
+    seq BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id VARCHAR(64) NOT NULL,
+    payload JSON NOT NULL
+) ENGINE=InnoDB;

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: order}
+  template:
+    metadata:
+      labels: {app: order}
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: {app: order}
+      containers:
+      - name: order
+        image: mohamedelaazzaoui00/project-of-microservice:order-v1.0.0
+        ports: [{containerPort: 8084}]
+        resources:
+          requests: {cpu: 150m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        readinessProbe:
+          tcpSocket: {port: 8084}
+          periodSeconds: 5
+        env:
+        - {name: SPRING_PROFILES_ACTIVE, value: lab}
+        - {name: DB_URL, value: "jdbc:mysql://mysql:3306/orders_db?allowPublicKeyRetrieval=true&useSSL=false"}
+        - {name: DB_USER, value: orders_lab}
+        - name: DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: orders-db, key: password}}
+        - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:29092"}
+        - {name: INVENTORY_GRPC_TARGET, value: "inventory:50051"}
+        - {name: SERVICES_CATALOG_URL, value: "http://catalog:8082"}
+        - {name: SERVICES_INVENTORY_URL, value: "http://inventory:8083"}
+        - {name: SERVICES_SHIPPING_URL, value: "http://shipping:8086"}
