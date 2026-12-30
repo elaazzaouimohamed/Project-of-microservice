@@ -1,35 +1,20 @@
-# Projet MSOA · Orders et API Gateway
+# Projet MSOA
 
-`orders` et `gateway` sont deux applications Spring Boot MVC. Le [Compose](compose.yaml) définit un seul service Docker, `app`, qui lance les deux applications. Les dépendances tournent à l’extérieur de Compose. Le [déploiement Kubernetes](infra/k8s) couvre le projet complet avec les images de l’équipe.
+Le [Compose principal](compose.yaml) télécharge l’image complète et démarre le projet dans **un seul conteneur**. Orders et API Gateway utilisent Spring Boot MVC. Les [sources des applications d’équipe](team-services/README.md) sont organisées par service avec leurs révisions GitHub d’origine.
 
-Le contrat fixe les routes, les schémas JSON, la réservation Inventory et les échanges Kafka et RabbitMQ. Le schéma de l’architecture cible fixe PostgreSQL, MongoDB, Dashboard, Keycloak, le réseau interne et le dimensionnement Kubernetes.
-
-## Un seul conteneur avec Docker Compose
-
-Préparer une base PostgreSQL `orders_db` et son compte applicatif, un broker Kafka avec le topic `orders`, le realm Keycloak `msoa`, puis les services externes requis. Le broker doit annoncer une adresse accessible au conteneur. RabbitMQ est utilisé par Payments et Shipping. Leurs producteurs et consommateurs utilisent la file durable `shipping_requests`.
-
-Sous PowerShell, copier le modèle puis renseigner `DB_PASSWORD`, les adresses et les paramètres JWT dans `.env` avant le démarrage.
+## Démarrage local
 
 ```powershell
-Copy-Item .env.example .env
-docker compose config --services
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
-Invoke-RestMethod http://localhost:8180/actuator/health
 ```
 
-Après avoir configuré les dépendances et `.env`, l’image Docker Hub peut être démarrée avec les commandes suivantes.
-
-```powershell
-docker compose pull app
-docker compose up -d --no-build
-```
-
-Le navigateur accède à Gateway par `http://localhost:8180`. Le port Orders `127.0.0.1:8084` est publié pour les rappels Payments et Shipping depuis l’hôte. Si les services distants doivent rappeler Orders, adapter `ORDERS_HOST_BIND` et configurer leur URL Orders. Par défaut, le conteneur joint les dépendances de l’hôte via `host.docker.internal`. Les références d’images d’équipe dans `x-team-images` servent de catalogue de configuration.
+Le frontend est sur `http://localhost:15173`, Gateway sur `http://localhost:8180` et Keycloak sur `http://localhost:18181`. Le [guide de validation](integration/README.md) donne le compte de démonstration, le build depuis les sources et les commandes de test. Les ports exposés sont réservés à la boucle locale.
 
 ## Déploiement Kubernetes complet
 
-Le namespace est `msoa`. Les manifests créent Kafka KRaft avec les topics `orders`, `payments`, `shipments`, `auth`, `catalog` et `inventory`, RabbitMQ avec `shipping_requests`, PostgreSQL avec sept bases et sept rôles, MongoDB avec `catalog_db`, Keycloak, les workloads et les Services DNS. Les HPA des applications Spring et des services métier utilisent une cible CPU de 70 %, une requête de 200 mCPU et une plage de 1 à 6 réplicas.
+Le namespace est `msoa`. Les manifests créent Kafka KRaft avec les topics `orders`, `payments`, `shipments`, `auth`, `catalog`, `inventory` et `inventory-events`, RabbitMQ avec `shipping_requests`, PostgreSQL avec sept bases et sept rôles, MongoDB avec `catalog_db`, Keycloak, les workloads et les Services DNS. Les HPA des applications Spring et des services métier utilisent une cible CPU de 70 %, une requête de 200 mCPU et une plage de 1 à 6 réplicas.
 
 Le cluster doit disposer d’une StorageClass par défaut, d’un contrôleur compatible avec la classe Ingress `nginx` et d’un Metrics Server compatible avec sa version. L’Ingress du TP retire le préfixe `/backend`. [Guide du contrôleur Ingress du TP](https://kubernetes.github.io/ingress-nginx/deploy/) · [Installation de Metrics Server](https://kubernetes-sigs.github.io/metrics-server/)
 
@@ -71,7 +56,7 @@ Le cluster doit disposer d’une StorageClass par défaut, d’un contrôleur co
    kubectl -n msoa get pods,hpa,pvc,ingress
    ```
 
-Le realm importé fournit le client public `msoa-frontend` en Authorization Code avec PKCE et le scope d’audience `msoa-api`. Configurer les utilisateurs et les clients confidentiels de l’équipe dans Keycloak. Affecter les rôles de realm `ADMIN`, `PAYMENTS` et `SHIPPING` aux identités concernées et inclure le scope `msoa-api` dans leurs jetons. Auth et les clients utilisent `sub` comme identifiant du propriétaire. Dans Compose, `JWT_ISSUER` doit correspondre exactement à `iss` du jeton et `JWT_JWKS` doit être accessible au conteneur.
+Le realm importé fournit le client public `msoa-frontend` en Authorization Code avec PKCE et le scope d’audience `msoa-api`. Configurer les utilisateurs et les clients confidentiels de l’équipe dans Keycloak. Affecter les rôles de realm `ADMIN`, `PAYMENTS` et `SHIPPING` aux identités concernées et inclure le scope `msoa-api` dans leurs jetons. Auth et les clients utilisent `sub` comme identifiant du propriétaire. Pour le cluster, `JWT_ISSUER` doit correspondre à `iss` du jeton et `JWT_JWKS` doit être joignable par les applications.
 
 ## Commandes et intégrations
 
@@ -97,4 +82,4 @@ kubectl kustomize infra/k8s
 kubectl kustomize infra/k8s-mtls
 ```
 
-Le build Maven et un test HTTP de Gateway avec un JWKS et des services simulés ont été exécutés. Le parcours complet requiert le moteur Docker, le cluster et les images d’équipe. PostgreSQL et les brokers sont configurés pour un environnement de TP à instance unique.
+Le parcours local est vérifié avec le script du laboratoire. La validation sur un cluster Kubernetes reste une étape distincte.

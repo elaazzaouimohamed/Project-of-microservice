@@ -177,7 +177,7 @@ spec:
         - /bin/bash
         - -ec
         - "until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list; do sleep 5;\
-          \ done\nfor topic in orders payments shipments auth catalog inventory; do\n    /opt/kafka/bin/kafka-topics.sh\
+          \ done\nfor topic in orders payments shipments auth catalog inventory inventory-events; do\n    /opt/kafka/bin/kafka-topics.sh\
           \ --bootstrap-server kafka:29092 --create --if-not-exists --topic \"$topic\" --partitions\
           \ 1 --replication-factor 1\ndone"
         env: []

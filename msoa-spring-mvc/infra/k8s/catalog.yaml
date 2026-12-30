@@ -46,19 +46,19 @@ spec:
         env:
         - name: SERVER_PORT
           value: '8082'
-        - name: MONGO_HOST
+        - name: MONGODB_HOST
           value: mongo
-        - name: MONGO_DATABASE
+        - name: MONGODB_DATABASE
           value: catalog_db
-        - name: MONGO_USER
+        - name: MONGO_CATALOG_USERNAME
           value: catalog
-        - name: MONGO_PASSWORD
+        - name: MONGO_CATALOG_PASSWORD
           valueFrom:
             secretKeyRef:
               name: msoa-secrets
               key: catalog
-        - name: SPRING_DATA_MONGODB_URI
-          value: mongodb://catalog:$(MONGO_PASSWORD)@mongo:27017/catalog_db?authSource=catalog_db
+        - name: MONGODB_URI
+          value: mongodb://catalog:$(MONGO_CATALOG_PASSWORD)@mongo:27017/catalog_db?authSource=catalog_db
         envFrom:
         - configMapRef:
             name: msoa-urls

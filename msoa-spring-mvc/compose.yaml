@@ -1,40 +1,12 @@
-name: msoa
-
-# References for the external Kubernetes deployments.
-x-team-images:
-  auth: ${AUTH_IMAGE:-example.invalid/msoa/auth:v1.0.0}
-  catalog: ${CATALOG_IMAGE:-example.invalid/msoa/catalog:v1.0.0}
-  inventory: ${INVENTORY_IMAGE:-example.invalid/msoa/inventory:v1.0.0}
-  payments: ${PAYMENTS_IMAGE:-example.invalid/msoa/payments:v1.0.0}
-  shipping: ${SHIPPING_IMAGE:-example.invalid/msoa/shipping:v1.0.0}
-  dashboard: ${DASHBOARD_IMAGE:-example.invalid/msoa/dashboard:v1.0.0}
-  frontend: ${FRONTEND_IMAGE:-mohamedelaazzaoui00/project-of-microservice:frontend-v1.0.0}
-
+name: msoa-integration
 services:
-  app:
-    image: mohamedelaazzaoui00/project-of-microservice:combined-v1.0.0
-    build:
-      context: .
-      target: combined
+  lab:
+    image: mohamedelaazzaoui00/project-of-microservice:complete-v1.1.0
     init: true
     ports:
-      - "${GATEWAY_HOST_PORT:-8180}:8080"
-      - "${ORDERS_HOST_BIND:-127.0.0.1}:${ORDERS_HOST_PORT:-8084}:8084"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "127.0.0.1:15173:5173"
+      - "127.0.0.1:${GATEWAY_HOST_PORT:-8180}:8080"
+      - "127.0.0.1:18181:8181"
     environment:
-      DB_URL: ${DB_URL:-jdbc:postgresql://host.docker.internal:5432/orders_db}
-      DB_USER: ${DB_USER:-orders}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:19092}
-      INVENTORY_GRPC_TARGET: ${INVENTORY_GRPC_TARGET:-host.docker.internal:50051}
-      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8181/realms/msoa}
-      JWT_JWKS: ${JWT_JWKS:-http://host.docker.internal:8181/realms/msoa/protocol/openid-connect/certs}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-msoa-api}
-      SERVICES_AUTH_URL: ${AUTH_URL:-http://host.docker.internal:8081}
-      SERVICES_CATALOG_URL: ${CATALOG_URL:-http://host.docker.internal:8082}
-      SERVICES_INVENTORY_URL: ${INVENTORY_URL:-http://host.docker.internal:8083}
-      SERVICES_ORDERS_URL: http://127.0.0.1:8084
-      SERVICES_PAYMENTS_URL: ${PAYMENTS_URL:-http://host.docker.internal:8085}
-      SERVICES_SHIPPING_URL: ${SHIPPING_URL:-http://host.docker.internal:8086}
-      SERVICES_DASHBOARD_URL: ${DASHBOARD_URL:-http://host.docker.internal:8087}
+      PUBLIC_ISSUER: http://localhost:18181/realms/msoa
+    stop_grace_period: 25s

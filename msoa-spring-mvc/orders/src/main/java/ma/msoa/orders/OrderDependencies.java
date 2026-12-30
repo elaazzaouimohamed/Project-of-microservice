@@ -18,7 +18,6 @@ import ma.msoa.inventory.InventoryServiceGrpc;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.*;
 import static ma.msoa.orders.OrderModels.*;
@@ -29,6 +28,7 @@ class OrderDependencies {
     private final RestClient inventory;
     private final RestClient shipping;
     private final ManagedChannel channel;
+    private final ServiceToken serviceToken;
 
     OrderDependencies(@Value("${services.catalog.url:http://localhost:8082}") String catalogUrl,
                       @Value("${services.inventory.url:http://localhost:8083}") String inventoryUrl,
@@ -37,7 +37,9 @@ class OrderDependencies {
                       @Value("${inventory.grpc.ca:}") String ca,
                       @Value("${inventory.grpc.cert:}") String cert,
                       @Value("${inventory.grpc.key:}") String key,
-                      @Value("${services.tls-bundle:}") String bundle, SslBundles ssl) throws SSLException {
+                      @Value("${services.tls-bundle:}") String bundle, SslBundles ssl,
+                      ServiceToken serviceToken) throws SSLException {
+        this.serviceToken = serviceToken;
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3));
         if (!bundle.isBlank()) {
             http.sslContext(ssl.getBundle(bundle).createSslContext());
@@ -88,8 +90,9 @@ class OrderDependencies {
 
     void stock(String action, List<Item> items, String auth, String operationId) {
         var lines = items.stream().map(item -> new ItemRequest(item.productId(), item.quantity())).toList();
+        String serviceAuth = serviceToken.authorization(auth);
         Success result = call("Inventory", () -> inventory.post().uri("/api/inventory/" + action)
-                .header("Authorization", auth).header("Idempotency-Key", operationId)
+                .header("Authorization", serviceAuth).header("Idempotency-Key", operationId)
                 .body(Map.of("items", lines)).retrieve()
                 .onStatus(status -> action.equals("reserve") && status.value() == 409,
                         (req, res) -> { throw new ApiError(409, "Insufficient stock."); })
@@ -102,32 +105,11 @@ class OrderDependencies {
     }
 
     void cancelShipment(String orderId, String auth) {
-        Shipment shipment = call("Shipping", () -> {
-            try {
-                Shipment found = shipping.get().uri("/api/shipments/order/{id}", orderId)
-                        .header("Authorization", auth).retrieve().body(Shipment.class);
-                if (found == null || found.status() == null) {
-                    throw new ApiError(502, "Invalid Shipping response.");
-                }
-                return found;
-            } catch (HttpClientErrorException.NotFound missing) {
-                return null;
-            }
-        });
-        if (shipment == null || "CANCELLED".equals(shipment.status())) {
-            return;
-        }
-        if (List.of("SHIPPED", "IN_TRANSIT", "DELIVERED").contains(shipment.status())) {
-            throw new ApiError(409, "Cannot cancel an order that has already been shipped.");
-        }
-        if (!"PREPARING".equals(shipment.status()) || shipment.id() == null) {
-            throw new ApiError(502, "Invalid Shipping response.");
-        }
-        call("Shipping", () -> shipping.method(HttpMethod.PATCH)
-                .uri("/api/shipments/{id}/status", shipment.id()).header("Authorization", auth)
-                .body(Map.of("status", "CANCELLED")).retrieve()
+        String authorization = serviceToken.authorization(auth);
+        call("Shipping", () -> shipping.post().uri("/api/shipments/order/{id}/cancel", orderId)
+                .header("Authorization", authorization).retrieve()
                 .onStatus(status -> status.value() == 409, (req, res) -> {
-                    throw new ApiError(409, "Shipment cannot be cancelled.");
+                    throw new ApiError(409, "Cannot cancel an order that has already been shipped.");
                 }).toBodilessEntity());
     }
 
@@ -148,5 +130,4 @@ class OrderDependencies {
 
     private record Product(String name, BigDecimal price) {}
     private record Success(boolean success) {}
-    private record Shipment(String id, String status) {}
 }

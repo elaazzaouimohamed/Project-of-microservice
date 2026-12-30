@@ -2,3 +2,8 @@
 .git
 .env
 *.tmp
+.integration-work
+
+**/__pycache__/
+**/node_modules/
+~$*.docx

@@ -3,3 +3,8 @@
 *.tmp
 infra/k8s/*-local.yaml
 infra/k8s/*-local.env
+.integration-work/
+
+**/__pycache__/
+**/node_modules/
+~$*.docx

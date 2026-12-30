@@ -68,6 +68,8 @@ public class SecurityConfiguration {
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/products/mine").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/products", "/products/{id}").permitAll()
                         .requestMatchers("/api/dashboard", "/api/dashboard/**", "/api/analytics/**")
                             .hasAnyAuthority("ROLE_ADMIN", "SCOPE_dashboard.read")
                         .anyRequest().authenticated())
