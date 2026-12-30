@@ -31,8 +31,10 @@ def secret(container, name, key):
 def configure(doc):
     name = doc["metadata"]["name"]
     container = doc["spec"]["template"]["spec"]["containers"][0]
-    container["image"] = f"{registry}:{apps[name]}-v{version}"
+    image_version = "1.2.1" if name == "dashboard" else version
+    container["image"] = f"{registry}:{apps[name]}-v{image_version}"
     container["imagePullPolicy"] = "IfNotPresent"
+    container.setdefault("resources", {})["requests"] = {"cpu": "100m", "memory": "128Mi"}
     env(container, JAVA_TOOL_OPTIONS="-Xms24m -Xmx180m -XX:ActiveProcessorCount=2")
     if name == "frontend":
         container["command"] = ["/bin/sh", "-ec"]

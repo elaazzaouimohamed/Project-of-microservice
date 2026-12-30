@@ -164,7 +164,7 @@ services:
         condition: service_completed_successfully
 
   analytics:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:analytics-v${MSOA_VERSION:-1.2.0}
+    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:analytics-v${MSOA_ANALYTICS_VERSION:-1.2.1}
     environment:
       <<: *data
       DB_URL: jdbc:postgresql://postgres:5432/dashboard_db
@@ -233,19 +233,29 @@ services:
       KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
     volumes:
       - kafka-data:/tmp/kraft-combined-logs
+    depends_on:
+      kafka-volume-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
       interval: 8s
       timeout: 6s
       retries: 25
 
+  kafka-volume-init:
+    image: alpine:3.21
+    command: ["chown", "1000:1000", "/data"]
+    volumes:
+      - kafka-data:/data
+
   kafka-init:
     image: apache/kafka:3.9.1
     entrypoint: ["/bin/bash", "-ec"]
-    command: |
-      for topic in orders payments shipments inventory inventory-events auth catalog; do
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic "$$topic"
-      done
+    command:
+      - |
+        for topic in orders payments shipments inventory inventory-events auth catalog; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --partitions 1 --replication-factor 1 --topic "$$topic"
+        done
     depends_on:
       kafka:
         condition: service_healthy

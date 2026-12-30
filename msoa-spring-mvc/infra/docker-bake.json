@@ -20,6 +20,9 @@
     },
     "VERSION": {
       "default": "1.2.0"
+    },
+    "ANALYTICS_VERSION": {
+      "default": "1.2.1"
     }
   },
   "target": {
@@ -78,7 +81,7 @@
       "context": "team-services/analytics",
       "dockerfile": "Dockerfile",
       "tags": [
-        "${REGISTRY}:analytics-v${VERSION}"
+        "${REGISTRY}:analytics-v${ANALYTICS_VERSION}"
       ]
     },
     "frontend": {

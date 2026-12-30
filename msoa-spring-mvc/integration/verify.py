@@ -1,11 +1,12 @@
 """Exercise the corrected system with real HTTP, RabbitMQ, Kafka and inventory state."""
 import datetime as dt
 import os
+from decimal import Decimal
 from pathlib import Path
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from probe import call, claim, outcome, token
+from probe import call, claim, endpoint, outcome, token
 
 def require(name, result, expected):
     data = outcome(name, result, False)
@@ -51,6 +52,7 @@ def check():
     profile=require("Auth Keycloak via frontend reverse proxy",call(5173,"/backend/api/auth/me",token=customer),200)
     assert profile["id"] == claim(customer,"sub")
     require("Orders requires bearer",api("/api/orders?userId=guest"),401)
+    baseline = require("Dashboard before integration test",api("/api/dashboard",bearer=customer),200)
     product=require("Catalog via gateway",api("/products/1",bearer=customer),200)
     start=require("Inventory via gateway",api("/api/inventory/1",bearer=customer),200)
     assert start["productId"] == 1
@@ -124,10 +126,13 @@ def check():
     require("Restore stock after concurrency test",api("/api/inventory/release","POST",
         {"items":[{"productId":2,"quantity":initial}]},orders_tech),200)
     print("PASS: simultaneous reservations cannot oversell the last unit.",flush=True)
+    retained = Decimal(str(baseline["netRevenue"])) + Decimal(str(payment["amount"]))
     dashboard=until("Dashboard reflects retained revenue",lambda:api("/api/dashboard",bearer=customer),
-          lambda result:result[0]==200 and result[1].get("orders",0)>=3 and result[1].get("successfulPayments",0)>=2
-          and result[1].get("netRevenue")==payment["amount"])
-    assert dashboard["currency"]=="MAD" and dashboard["customers"]>=1 and dashboard["pendingShipments"]==0
+          lambda result:result[0]==200 and result[1].get("orders",0)>=baseline["orders"]+3
+          and result[1].get("successfulPayments",0)>=baseline["successfulPayments"]+2
+          and Decimal(str(result[1].get("netRevenue"))) == retained
+          and result[1].get("pendingShipments") == baseline["pendingShipments"])
+    assert dashboard["currency"]=="MAD" and dashboard["customers"]>=1
     print("PASS: checkout, negative stock test, shipping, cancellations, refund, idempotency and dashboard.",
           flush=True)
 
