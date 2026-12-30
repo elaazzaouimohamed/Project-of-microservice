@@ -41,7 +41,7 @@ services:
       - keycloak
 
   auth:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:auth-v${MSOA_VERSION:-1.2.0}
+    image: ayoubafraoui/project-of-microservice:auth-v1.2.0
     environment:
       <<: [*security, *data]
       SPRING_PROFILES_ACTIVE: keycloak
@@ -116,7 +116,7 @@ services:
         condition: service_completed_successfully
 
   payments:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:payments-v${MSOA_VERSION:-1.2.0}
+    image: maroua2026/payments-microservice:payments-v1.2.0
     environment:
       <<: [*security, *data]
       DATABASE_URL: postgresql://payments:${PG_PASSWORD:-msoa-local-pg}@postgres:5432/payments_db
@@ -137,7 +137,7 @@ services:
         condition: service_completed_successfully
 
   shipping:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:shipping-v${MSOA_VERSION:-1.2.0}
+    image: hajarkobi/project-of-microservice:shipping-v1.2.0
     environment:
       <<: [*security, *data]
       SPRING_PROFILES_ACTIVE: lab
@@ -164,7 +164,7 @@ services:
         condition: service_completed_successfully
 
   analytics:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:analytics-v${MSOA_ANALYTICS_VERSION:-1.2.1}
+    image: hajarkobi/project-of-microservice:analytics-v1.2.1
     environment:
       <<: *data
       DB_URL: jdbc:postgresql://postgres:5432/dashboard_db
