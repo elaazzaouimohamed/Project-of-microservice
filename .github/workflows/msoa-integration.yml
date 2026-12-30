@@ -1,0 +1,76 @@
+name: Verify Compose and Kubernetes replicas
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/msoa-integration.yml'
+      - 'msoa-spring-mvc/infra/**'
+      - 'msoa-spring-mvc/integration/**'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: msoa-spring-mvc
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the msoa Compose project
+        run: docker compose -f infra/compose.yaml up -d
+      - name: Verify checkout, stock, shipping, refund and Dashboard
+        run: docker compose -f infra/compose.yaml run --rm --no-deps verify
+      - name: Verify browser-facing Keycloak PKCE
+        run: python3 integration/verify-pkce.py
+      - name: Show service containers
+        if: always()
+        run: docker compose -f infra/compose.yaml ps -a
+      - name: Show logs upon failure
+        if: failure()
+        run: docker compose -f infra/compose.yaml logs --tail 35
+
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the local test cluster
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/kind" https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          chmod +x "$RUNNER_TEMP/kind"
+          "$RUNNER_TEMP/kind" create cluster --name msoa-replicas --wait 90s
+          python3 -m pip install --quiet --target "$RUNNER_TEMP/python" PyYAML
+          PYTHONPATH="$RUNNER_TEMP/python" python3 infra/k8s-kind/render.py "$RUNNER_TEMP/kind-lab"
+      - name: Start shared dependencies
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/kind-lab/infrastructure.yaml"
+          kubectl -n msoa wait --for=condition=complete job/init-kafka job/init-rabbitmq --timeout=240s
+      - name: Start and replicate applications
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/kind-lab/applications.yaml"
+          apps=(auth catalog inventory order gateway payments shipping dashboard frontend)
+          for app in "${apps[@]}"; do
+            kubectl -n msoa rollout status "deployment/$app" --timeout=150s
+          done
+          kubectl -n msoa scale deployment "${apps[@]}" --replicas=2
+          for app in "${apps[@]}"; do
+            kubectl -n msoa rollout status "deployment/$app" --timeout=150s
+            test "$(kubectl -n msoa get deployment "$app" -o jsonpath='{.status.readyReplicas}')" = 2
+          done
+      - name: Verify the full path across replicated services
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/kind-lab/test.yaml"
+          kubectl -n msoa wait --for=condition=complete job/integration-check --timeout=180s
+          kubectl -n msoa logs job/integration-check
+      - name: Show replica and pod status
+        if: always()
+        run: |
+          kubectl -n msoa get deployments,pods,jobs -o wide
+          kubectl -n msoa logs job/integration-check --tail=80 || true
+          kubectl -n msoa get events --field-selector type=Warning --sort-by=.metadata.creationTimestamp | tail -25
