@@ -24,7 +24,7 @@ x-token: &token http://keycloak:8080/realms/msoa/protocol/openid-connect/token
 
 services:
   frontend:
-    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:frontend-v${MSOA_VERSION:-1.2.0}
+    image: ${MSOA_REGISTRY:-mohamedelaazzaoui00/project-of-microservice}:frontend-v${MSOA_FRONTEND_VERSION:-1.2.1}
     ports:
       - "127.0.0.1:15173:80"
     depends_on:

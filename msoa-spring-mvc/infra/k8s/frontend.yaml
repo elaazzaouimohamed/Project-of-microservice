@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: mohamedelaazzaoui00/project-of-microservice:frontend-v1.2.0
+        image: mohamedelaazzaoui00/project-of-microservice:frontend-v1.2.1
         ports:
         - name: http
           containerPort: 80

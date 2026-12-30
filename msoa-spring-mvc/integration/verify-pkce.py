@@ -59,4 +59,31 @@ with opener.open(realm+"/token", urlencode({"client_id":client_id,"redirect_uri"
 with opener.open(Request(frontend + "/backend/api/auth/me",
                          headers={"Authorization":"Bearer "+access_token}),timeout=10) as response:
     assert response.status==200 and json.load(response)["id"]
-print("PASS: Keycloak login, Authorization Code, PKCE S256 and frontend-to-Auth proxy.")
+
+def inventory_request(origin, operation, quantity, bearer=access_token):
+    headers = {"Origin": origin, "Content-Type": "application/json"}
+    if bearer:
+        headers["Authorization"] = "Bearer " + bearer
+    request = Request(origin + "/backend/api/inventory/" + operation,
+                      data=json.dumps({"items": [{"productId": 1, "quantity": quantity}]}).encode(),
+                      headers=headers, method="POST")
+    try:
+        response = opener.open(request, timeout=10)
+    except HTTPError as error:
+        response = error
+    with response:
+        body = response.read().decode()
+        return response.status, body
+
+
+for origin in ("http://127.0.0.1:15173", frontend):
+    status, body = inventory_request(origin, "check", 1)
+    assert status == 200 and json.loads(body) == {"available": True}, (origin, status, body)
+    status, body = inventory_request(origin, "check", 2147483647)
+    assert status == 200 and json.loads(body) == {"available": False}, (origin, status, body)
+    status, body = inventory_request(origin, "check", 1, bearer=None)
+    assert status == 401, (origin, status, body)
+    status, body = inventory_request(origin, "reserve", 1)
+    assert status == 403 and json.loads(body).get("status") == 403, (origin, status, body)
+
+print("PASS: Keycloak PKCE, frontend proxy, stock checks and inventory authorization.")

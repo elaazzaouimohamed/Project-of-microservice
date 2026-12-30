@@ -31,7 +31,7 @@ def secret(container, name, key):
 def configure(doc):
     name = doc["metadata"]["name"]
     container = doc["spec"]["template"]["spec"]["containers"][0]
-    image_version = "1.2.1" if name == "dashboard" else version
+    image_version = "1.2.1" if name in {"dashboard", "frontend"} else version
     container["image"] = f"{registry}:{apps[name]}-v{image_version}"
     container["imagePullPolicy"] = "IfNotPresent"
     container.setdefault("resources", {})["requests"] = {"cpu": "100m", "memory": "128Mi"}

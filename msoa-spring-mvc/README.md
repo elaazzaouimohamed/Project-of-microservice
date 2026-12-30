@@ -26,7 +26,7 @@ Dans Docker Desktop, développer le groupe `msoa` pour voir les services et leur
 | Payments | `payments-v1.2.0` |
 | Shipping | `shipping-v1.2.0` |
 | Analytics | `analytics-v1.2.1` |
-| Frontend | `frontend-v1.2.0` |
+| Frontend | `frontend-v1.2.1` |
 
 Docker Compose et Kubernetes utilisent ces mêmes images. Pour reconstruire et publier une version :
 
