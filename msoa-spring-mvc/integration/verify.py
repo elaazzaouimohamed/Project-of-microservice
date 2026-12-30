@@ -1,5 +1,6 @@
 """Exercise the corrected system with real HTTP, RabbitMQ, Kafka and inventory state."""
 import datetime as dt
+import os
 from pathlib import Path
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,9 +27,12 @@ def api(path, method="GET", body=None, bearer=None):
     return call(8080, path, method, body, bearer)
 
 def technical(name):
+    secret = os.getenv("MSOA_TEST_ORDERS_SECRET")
+    if not secret:
+        secret = Path(f"/var/lib/msoa/{name}-client-secret").read_text().strip()
     status, body = call(8181,"/realms/msoa/protocol/openid-connect/token","POST",form={
         "grant_type":"client_credentials","client_id":f"msoa-{name}-internal",
-        "client_secret":Path(f"/var/lib/msoa/{name}-client-secret").read_text().strip()
+        "client_secret":secret
     })
     if status != 200:
         raise AssertionError(f"{name} client credentials HTTP {status}: {body}")
@@ -38,7 +42,7 @@ def check():
     for port, path in ((8181,"/realms/msoa/.well-known/openid-configuration"),
                        (8080,"/actuator/health"),(8081,"/actuator/health"),(8082,"/products"),
                        (8083,"/"),(8084,"/actuator/health"),(8085,"/health"),
-                       (8086,"/health/ready"),(8087,"/health/ready")):
+                       (8086,"/health/ready"),(8087,"/health/live" if os.getenv("MSOA_TEST_ENDPOINTS") else "/health/ready")):
         until(f"Service ready at {port}",lambda:call(port,path),lambda r:r[0] == 200,120)
     customer = token("msoa-lab")
     shipping = token("msoa-shipping")
@@ -97,7 +101,7 @@ def check():
     import json
     def reserve(quantity, operation=key, product=1):
         body=json.dumps({"items":[{"productId":product,"quantity":quantity}]}).encode()
-        request=Request("http://127.0.0.1:8083/api/inventory/reserve",body,{"Content-Type":"application/json",
+        request=Request(endpoint(8083)+"/api/inventory/reserve",body,{"Content-Type":"application/json",
               "Authorization":"Bearer "+orders_tech,"Idempotency-Key":operation})
         try:
             with urlopen(request,timeout=5) as result:

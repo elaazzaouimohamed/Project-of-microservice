@@ -1,16 +1,20 @@
 # Projet MSOA
 
-Le [Compose principal](compose.yaml) télécharge l’image complète et démarre le projet dans **un seul conteneur**. Orders et API Gateway utilisent Spring Boot MVC. Les [sources des applications d’équipe](team-services/README.md) sont organisées par service avec leurs révisions GitHub d’origine.
+Le [Compose principal](infra/compose.yaml) télécharge l’image complète et démarre le projet dans **un seul conteneur**. Orders et API Gateway utilisent Spring Boot MVC. Les [sources des applications d’équipe](team-services/README.md) sont organisées par service avec leurs révisions GitHub d’origine.
 
 ## Démarrage local
 
 ```powershell
-docker compose pull
-docker compose up -d
-docker compose ps
+docker compose -f infra/compose.yaml pull
+docker compose -f infra/compose.yaml up -d
+docker compose -f infra/compose.yaml ps
 ```
 
 Le frontend est sur `http://localhost:15173`, Gateway sur `http://localhost:8180` et Keycloak sur `http://localhost:18181`. Le [guide de validation](integration/README.md) donne le compte de démonstration, le build depuis les sources et les commandes de test. Les ports exposés sont réservés à la boucle locale.
+
+## Répliques Kubernetes dans kind
+
+Le [laboratoire kind](infra/k8s-kind/README.md) déploie chaque application dans son propre pod et vérifie deux répliques par application. Les dépendances partagées ont une instance chacune.
 
 ## Déploiement Kubernetes complet
 
@@ -77,7 +81,7 @@ La transaction PostgreSQL enregistre ensemble la commande et son événement `Or
 
 ```powershell
 mvn -B -ntp package
-docker compose config --services
+docker compose -f infra/compose.yaml config --services
 kubectl kustomize infra/k8s
 kubectl kustomize infra/k8s-mtls
 ```

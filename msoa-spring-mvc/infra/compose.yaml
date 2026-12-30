@@ -1,7 +1,9 @@
 name: msoa-integration
+# L'image complète démarre Auth, Catalog, Inventory, Orders, Gateway, Payments,
+# Shipping, Analytics, Frontend, PostgreSQL, MongoDB, Kafka, RabbitMQ et Keycloak.
 services:
   lab:
-    image: mohamedelaazzaoui00/project-of-microservice:complete-v1.1.0
+    image: ${MSOA_IMAGE:-mohamedelaazzaoui00/project-of-microservice:complete-v1.1.0}
     init: true
     ports:
       - "127.0.0.1:15173:5173"

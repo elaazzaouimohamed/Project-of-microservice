@@ -12,6 +12,10 @@ import urllib.parse
 import urllib.request
 import uuid
 
+def endpoint(port):
+    endpoints = json.loads(os.getenv("MSOA_TEST_ENDPOINTS", "{}"))
+    return endpoints.get(str(port), f"http://127.0.0.1:{port}")
+
 def call(port, path, method="GET", body=None, token=None, form=None):
     headers = {}
     if token:
@@ -22,7 +26,7 @@ def call(port, path, method="GET", body=None, token=None, form=None):
     elif body is not None:
         body = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", body, headers, method=method)
+    request = urllib.request.Request(f"{endpoint(port)}{path}", body, headers, method=method)
     try:
         response = urllib.request.urlopen(request, timeout=28)
     except urllib.error.HTTPError as failure:

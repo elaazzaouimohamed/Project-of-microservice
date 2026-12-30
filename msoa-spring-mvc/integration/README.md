@@ -3,8 +3,10 @@
 Le conteneur construit les sources corrigées d’Auth, Catalog, Inventory, Orders, Gateway, Payments, Shipping, Analytics et du frontend. Il lance aussi PostgreSQL, MongoDB, Kafka, RabbitMQ et Keycloak. L’accès est limité aux ports de boucle locale.
 
 ```powershell
-docker compose -f integration/compose.yaml up -d --build
-docker compose -f integration/compose.yaml exec -T lab python /opt/msoa/verify.py
+docker build -f integration/Dockerfile -t msoa-integration:local .
+$env:MSOA_IMAGE = "msoa-integration:local"
+docker compose -f infra/compose.yaml up -d
+docker compose -f infra/compose.yaml exec -T lab python /opt/msoa/verify.py
 python integration/verify-pkce.py
 ```
 
