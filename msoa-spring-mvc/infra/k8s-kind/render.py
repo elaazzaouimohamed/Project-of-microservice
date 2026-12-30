@@ -7,18 +7,11 @@ import subprocess
 import yaml
 
 root = Path(__file__).resolve().parents[2]
-image = "mohamedelaazzaoui00/project-of-microservice:complete-v1.1.0"
-apps = {
-    "auth": "exec java -jar /srv/auth.jar",
-    "catalog": "cd /srv/catalog; node src/seed-if-empty.js; exec node src/server.js",
-    "inventory": "cd /srv/inventory/inventory-backend; exec python start.py",
-    "order": "exec java -jar /app/orders.jar",
-    "gateway": "exec java -jar /app/gateway.jar",
-    "payments": "cd /srv/payments; exec python -m uvicorn main:app --host 0.0.0.0 --port 8085",
-    "shipping": "exec java -jar /srv/shipping.jar",
-    "dashboard": "exec java -jar /srv/analytics/analytics-1.0.0.jar",
-    "frontend": "sed -i 's@localhost:18181@localhost:28181@g' /srv/frontend/assets/*.js; exec nginx -c /etc/msoa/nginx.conf -g 'daemon off;'",
-}
+registry = "mohamedelaazzaoui00/project-of-microservice"
+version = "1.2.0"
+apps = {"auth":"auth","catalog":"catalog","inventory":"inventory","order":"orders",
+        "gateway":"gateway","payments":"payments","shipping":"shipping","dashboard":"analytics",
+        "frontend":"frontend"}
 issuer = "http://localhost:28181/realms/msoa"
 jwks = "http://keycloak:8080/realms/msoa/protocol/openid-connect/certs"
 oauth = "http://keycloak:8080/realms/msoa/protocol/openid-connect/token"
@@ -38,38 +31,12 @@ def secret(container, name, key):
 def configure(doc):
     name = doc["metadata"]["name"]
     container = doc["spec"]["template"]["spec"]["containers"][0]
-    pod = doc["spec"]["template"]["spec"]
-    container["image"] = image
+    container["image"] = f"{registry}:{apps[name]}-v{version}"
     container["imagePullPolicy"] = "IfNotPresent"
-    container["command"] = ["bash", "-ec"]
-    container["args"] = [apps[name]]
     env(container, JAVA_TOOL_OPTIONS="-Xms24m -Xmx180m -XX:ActiveProcessorCount=2")
-    if name == "auth":
-        env(container, SPRING_PROFILES_ACTIVE="keycloak", KEYCLOAK_ISSUER_URI=issuer, KEYCLOAK_JWK_SET_URI=jwks)
-    elif name == "catalog":
-        env(container, JWT_JWKS_URI=jwks)
-    elif name == "inventory":
-        env(container, DB_HOST="postgres", DB_PORT=5432, DB_NAME="inventory_db", KAFKA_SERVER="kafka:29092",
-            INVENTORY_GRPC_PLAINTEXT="true", PYTHONPATH="/opt/python/inventory")
-    elif name == "order":
-        secret(container, "SERVICES_OAUTH_CLIENT_SECRET", "orders-client")
-        env(container, INVENTORY_STOCK_IDEMPOTENT="true", SERVICES_OAUTH_TOKEN_URL=oauth,
-            SERVICES_OAUTH_CLIENT_ID="msoa-orders-internal")
-    elif name == "payments":
-        secret(container, "ORDERS_OAUTH_CLIENT_SECRET", "payments-client")
-        env(container, PYTHONPATH="/opt/python/payments",
-            DATABASE_URL="postgresql://payments:$(DB_PASSWORD)@postgres:5432/payments_db",
-            ORDERS_URL="http://order:8084", RABBITMQ_URL="amqp://lab:$(SPRING_RABBITMQ_PASSWORD)@rabbitmq:5672/",
-            JWKS_URL=jwks, KAFKA_CONSUME_ORDER_CANCELLED="true", REQUIRE_JWT="true",
-            ORDERS_OAUTH_TOKEN_URL=oauth, ORDERS_OAUTH_CLIENT_ID="msoa-payments-internal")
-    elif name == "shipping":
-        secret(container, "SHIPPING_ORDERS_OAUTH_CLIENT_SECRET", "shipping-client")
-        env(container, SPRING_PROFILES_ACTIVE="lab", SHIPPING_SECURITY_MODE="jwt", SHIPPING_SECURITY_ISSUER=issuer,
-            SHIPPING_SECURITY_JWKS=jwks, SHIPPING_SECURITY_AUDIENCE="msoa-api",
-            SHIPPING_ORDERS_OAUTH_TOKEN_URL=oauth, SHIPPING_ORDERS_OAUTH_CLIENT_ID="msoa-shipping-internal")
-    elif name == "frontend":
-        container["volumeMounts"] = [{"name": "nginx", "mountPath": "/etc/msoa", "readOnly": True}]
-        pod["volumes"] = [{"name": "nginx", "configMap": {"name": "lab-nginx"}}]
+    if name == "frontend":
+        container["command"] = ["/bin/sh", "-ec"]
+        container["args"] = ["sed -i 's@localhost:18181@localhost:28181@g' /usr/share/nginx/html/assets/*.js; exec nginx -g 'daemon off;'"]
 
 
 def test_resources():
@@ -80,7 +47,7 @@ def test_resources():
     endpoints = {5173:"frontend:80", 8181:"keycloak:8080", 8080:"gateway:8080", 8081:"auth:8081",
                  8082:"catalog:8082", 8083:"inventory:8083", 8084:"order:8084", 8085:"payments:8085",
                  8086:"shipping:8086", 8087:"dashboard:8087"}
-    container = {"name":"verify", "image":image, "imagePullPolicy":"IfNotPresent",
+    container = {"name":"verify", "image":"python:3.12-slim", "imagePullPolicy":"IfNotPresent",
                  "command":["python","-u","/tests/verify.py"],
                  "volumeMounts":[{"name":"test", "mountPath":"/tests", "readOnly":True}]}
     env(container, MSOA_TEST_ENDPOINTS=json.dumps({port:f"http://{name}" for port,name in endpoints.items()}))
@@ -107,9 +74,6 @@ def main():
         password_file.write_text(json.dumps(keys))
     realm = json.loads((root / "integration/realm.json").read_text(encoding="utf8"))
     for client in realm["clients"]:
-        for name in ("orders", "payments", "shipping"):
-            if client["clientId"] == f"msoa-{name}-internal":
-                client["secret"] = keys[name + "-client"]
         if client["clientId"] == "msoa-frontend":
             client["redirectUris"].append("http://localhost:25173/login")
             client["webOrigins"].append("http://localhost:25173")
@@ -117,10 +81,7 @@ def main():
     namespaced = {"namespace": "msoa"}
     infra = [{"apiVersion": "v1", "kind": "Secret",
               "metadata": {**namespaced, "name": "msoa-secrets"}, "stringData": keys}]
-    workloads = [{"apiVersion": "v1", "kind": "ConfigMap",
-                  "metadata": {**namespaced, "name": "lab-nginx"},
-                  "data": {"nginx.conf": (root / "integration/nginx.conf").read_text()
-                           .replace("listen 5173", "listen 80").replace("127.0.0.1:8080", "gateway:8080")}}]
+    workloads = []
     for doc in yaml.safe_load_all(original):
         kind = doc["kind"]
         name = doc["metadata"]["name"]
@@ -130,23 +91,13 @@ def main():
             infra.insert(0, doc)
             continue
         if kind == "ConfigMap" and name.startswith("keycloak-realm-"):
-            doc["kind"] = "Secret"
-            doc["stringData"] = {"realm.json": json.dumps(realm)}
-            doc.pop("data", None)
-        if kind == "ConfigMap" and name.startswith("orders-schema-"):
-            doc["data"]["inventory.sql"] = (root / "integration/inventory.sql").read_text()
-        if kind == "ConfigMap" and name.startswith("postgres-init-"):
-            doc["data"]["postgres-init.sh"] += (
-                "\npsql -v ON_ERROR_STOP=1 -U inventory -d inventory_db -f /bootstrap/inventory.sql\n")
+            doc["data"]["realm.json"] = json.dumps(realm)
         if kind == "ConfigMap" and name == "msoa-urls":
             doc["data"]["JWT_ISSUER"] = issuer
         if kind == "Deployment" and name == "keycloak":
             container = doc["spec"]["template"]["spec"]["containers"][0]
             container["args"] = ["start-dev", "--import-realm"]
             env(container, KC_HOSTNAME="http://localhost:28181", JAVA_OPTS_KC_HEAP="-Xms96m -Xmx384m")
-            for volume in doc["spec"]["template"]["spec"]["volumes"]:
-                if volume["name"] == "realm":
-                    volume["secret"] = {"secretName": volume.pop("configMap")["name"]}
         if kind == "Deployment" and name == "kafka":
             env(doc["spec"]["template"]["spec"]["containers"][0], KAFKA_HEAP_OPTS="-Xms128m -Xmx256m")
         if kind == "Deployment" and name in apps:

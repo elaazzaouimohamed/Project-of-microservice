@@ -1,7 +1,7 @@
 # Project-of-microservice
 
-Orders et API Gateway utilisent Spring Boot MVC. Le dépôt contient également les sources d’Auth, Catalog, Inventory, Payments, Shipping, Analytics et du frontend.
+Orders et API Gateway utilisent Spring Boot MVC. Le dépôt inclut les sources d’Auth, Catalog, Inventory, Payments, Shipping, Analytics et du frontend.
 
-Le Compose du projet démarre l’ensemble des services et de l’infrastructure du laboratoire dans un conteneur unique.
+Le fichier Compose unique crée le groupe `msoa` dans Docker Desktop. Chaque application et chaque dépendance tourne dans son propre conteneur. Les Deployments Kubernetes utilisent les mêmes images par application.
 
-[Guide de démarrage et de validation](msoa-spring-mvc/README.md) · [Sources de l’équipe](msoa-spring-mvc/team-services/README.md) · [Docker Hub](https://hub.docker.com/r/mohamedelaazzaoui00/project-of-microservice/tags)
+[Compose](msoa-spring-mvc/infra/compose.yaml) · [Guide de démarrage](msoa-spring-mvc/README.md) · [Docker Hub](https://hub.docker.com/r/mohamedelaazzaoui00/project-of-microservice/tags)

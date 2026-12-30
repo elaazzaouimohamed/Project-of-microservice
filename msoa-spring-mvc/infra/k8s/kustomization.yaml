@@ -26,6 +26,8 @@ configMapGenerator:
   - name: keycloak-realm
     files:
       - realm.json
+      - keycloak-init.py
   - name: orders-schema
     files:
       - orders.sql
+      - inventory.sql

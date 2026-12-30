@@ -1,8 +1,10 @@
 # Projet MSOA
 
-Le [Compose principal](infra/compose.yaml) télécharge l’image complète et démarre le projet dans **un seul conteneur**. Orders et API Gateway utilisent Spring Boot MVC. Les [sources des applications d’équipe](team-services/README.md) sont organisées par service avec leurs révisions GitHub d’origine.
+Le [fichier Compose unique](infra/compose.yaml) lance le groupe **msoa** dans Docker Desktop. Le groupe contient un conteneur par application et par dépendance. Les [sources des applications d’équipe](team-services/README.md) conservent leurs références GitHub d’origine.
 
 ## Démarrage local
+
+Depuis `msoa-spring-mvc` :
 
 ```powershell
 docker compose -f infra/compose.yaml pull
@@ -10,7 +12,27 @@ docker compose -f infra/compose.yaml up -d
 docker compose -f infra/compose.yaml ps
 ```
 
-Le frontend est sur `http://localhost:15173`, Gateway sur `http://localhost:8180` et Keycloak sur `http://localhost:18181`. Le [guide de validation](integration/README.md) donne le compte de démonstration, le build depuis les sources et les commandes de test. Les ports exposés sont réservés à la boucle locale.
+Dans Docker Desktop, développer le groupe `msoa` pour voir les services et leurs images. Le frontend ouvre sur `http://localhost:15173`, Gateway sur `http://localhost:8180` et Keycloak sur `http://localhost:18181`. Les ports exposés restent en boucle locale. Le [guide de validation](integration/README.md) donne le compte local et les commandes de test.
+
+## Images des applications
+
+| Application | Tag dans `mohamedelaazzaoui00/project-of-microservice` |
+|---|---|
+| Auth | `auth-v1.2.0` |
+| Catalog | `catalog-v1.2.0` |
+| Inventory | `inventory-v1.2.0` |
+| Orders | `orders-v1.2.0` |
+| Gateway | `gateway-v1.2.0` |
+| Payments | `payments-v1.2.0` |
+| Shipping | `shipping-v1.2.0` |
+| Analytics | `analytics-v1.2.0` |
+| Frontend | `frontend-v1.2.0` |
+
+Docker Compose et Kubernetes utilisent ces mêmes images. Pour reconstruire et publier une version :
+
+```powershell
+docker buildx bake -f infra/docker-bake.json --push
+```
 
 ## Répliques Kubernetes dans kind
 
@@ -22,27 +44,11 @@ Le namespace est `msoa`. Les manifests créent Kafka KRaft avec les topics `orde
 
 Le cluster doit disposer d’une StorageClass par défaut, d’un contrôleur compatible avec la classe Ingress `nginx` et d’un Metrics Server compatible avec sa version. L’Ingress du TP retire le préfixe `/backend`. [Guide du contrôleur Ingress du TP](https://kubernetes.github.io/ingress-nginx/deploy/) · [Installation de Metrics Server](https://kubernetes-sigs.github.io/metrics-server/)
 
-1. Les manifestes utilisent les images suivantes sur Docker Hub.
+1. Construire les images avec `infra/docker-bake.json` et les rendre accessibles au cluster. Les Deployments utilisent une image distincte par service, dans le registre indiqué par les tags de la version 1.2.
 
-   | Service | Image |
-   |---|---|
-   | Orders | `mohamedelaazzaoui00/project-of-microservice:orders-spring-mvc-v1.0.0` |
-   | API Gateway | `mohamedelaazzaoui00/project-of-microservice:gateway-spring-mvc-v1.0.0` |
+2. Renseigner la configuration du frontend et les domaines du cluster. Par défaut, le frontend vise `https://id.msoa.test/realms/msoa` et utilise `/backend` comme base API.
 
-   Le Dockerfile fournit les cibles `orders` et `gateway` pour reconstruire ces images.
-
-2. Remplacer les références `example.invalid/msoa/*` par les images de l’équipe. Les substitutions peuvent être déclarées dans `infra/k8s/kustomization.yaml`.
-
-   ```yaml
-   images:
-     - name: example.invalid/msoa/auth
-       newName: registre-equipe/msoa/auth
-       newTag: "1.0.0"
-   ```
-
-   Appliquer la même substitution à Catalog, Inventory, Payments, Shipping, Dashboard et Frontend. Ajuster leurs variables si leur contrat de configuration diffère. L’image frontend doit utiliser `/backend` comme base API. Avec Vite, définir cette valeur lors du build si elle est intégrée au bundle.
-
-3. Copier `infra/k8s/secrets.env.example` en `infra/k8s/secrets-local.env` et remplir toutes les valeurs. Utiliser des caractères alphanumériques pour le mot de passe Catalog, qui entre dans une URI MongoDB. Créer les secrets de données et d’Ingress. Les deux certificats HTTPS doivent couvrir les noms correspondants.
+3. Copier `infra/k8s/secrets.env.example` en `infra/k8s/secrets-local.env` et remplir toutes les valeurs. Utiliser des valeurs compatibles avec une URI pour les mots de passe Catalog, Payments et RabbitMQ. Les trois clés `orders-client`, `payments-client` et `shipping-client` configurent les identités techniques Keycloak. Créer les secrets de données et d’Ingress. Les deux certificats HTTPS doivent couvrir les noms correspondants.
 
    ```powershell
    kubectl apply -f infra/k8s/namespace.yaml
@@ -51,7 +57,7 @@ Le cluster doit disposer d’une StorageClass par défaut, d’un contrôleur co
    kubectl -n msoa create secret tls msoa-id-ingress-tls --cert=id-msoa.crt --key=id-msoa.key
    ```
 
-4. Faire résoudre `msoa.test` et `id.msoa.test` vers l’Ingress, puis appliquer le rendu. Pour activer mTLS, installer les CRD et le contrôleur cert-manager, puis appliquer `infra/k8s-mtls` à la place de la base. L’overlay configure une CA, délivre un certificat par service participant et active la vérification des certificats dans les deux applications livrées. Les images externes doivent prendre en charge le bundle TLS Spring côté REST. Inventory doit utiliser les fichiers `GRPC_TLS_CA`, `GRPC_TLS_CERT` et `GRPC_TLS_KEY` côté gRPC et exiger un certificat client. Les clients internes de Payments et Shipping doivent aussi présenter leur certificat pour joindre Orders.
+4. Faire résoudre `msoa.test` et `id.msoa.test` vers l’Ingress, puis appliquer le rendu. Pour activer mTLS, installer les CRD et le contrôleur cert-manager, puis appliquer `infra/k8s-mtls` à la place de la base. L’overlay configure une CA, délivre un certificat par service participant et active la vérification des certificats dans les deux applications livrées. L’overlay configure le TLS entrant d’Inventory, Orders, Payments et Shipping, le listener mTLS de Catalog pour Orders et les certificats clients correspondants.
 
    ```powershell
    kubectl kustomize infra/k8s

@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: auth
-        image: example.invalid/msoa/auth:v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:auth-v1.2.0
         ports:
         - name: http
           containerPort: 8081
@@ -64,6 +64,12 @@ spec:
             secretKeyRef:
               name: msoa-secrets
               key: auth
+        - name: SPRING_PROFILES_ACTIVE
+          value: keycloak
+        - name: KEYCLOAK_ISSUER_URI
+          value: $(JWT_ISSUER)
+        - name: KEYCLOAK_JWK_SET_URI
+          value: http://keycloak:8080/realms/msoa/protocol/openid-connect/certs
         envFrom:
         - configMapRef:
             name: msoa-urls

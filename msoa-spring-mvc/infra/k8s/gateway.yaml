@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: gateway
-        image: mohamedelaazzaoui00/project-of-microservice:gateway-spring-mvc-v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:gateway-v1.2.0
         ports:
         - name: http
           containerPort: 8080

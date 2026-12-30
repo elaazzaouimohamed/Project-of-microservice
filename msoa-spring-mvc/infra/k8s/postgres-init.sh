@@ -10,3 +10,4 @@ REVOKE ALL ON DATABASE :"database" FROM PUBLIC;
 SQL
 done
 psql -v ON_ERROR_STOP=1 -U orders -d orders_db -f /bootstrap/orders.sql
+psql -v ON_ERROR_STOP=1 -U inventory -d inventory_db -f /bootstrap/inventory.sql

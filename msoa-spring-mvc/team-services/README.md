@@ -12,4 +12,4 @@ Le dépôt rassemble les services dans un dossier par application. Les sources o
 | Analytics | [hajarkobi280/analytics-service](https://github.com/hajarkobi280/analytics-service/tree/77c31ea99eaf8b0d44a3bf1f1539acc1e4a497ec) |
 | Frontend | [Project-of-microservice, branche historique Frontend](https://github.com/elaazzaouimohamed/Project-of-microservice/tree/e35512c3f9cd42e6cac517e718bbd1b2b3623d7f/frontend) |
 
-Le [laboratoire](../integration/README.md) assemble les services corrigés dans un seul conteneur. Orders et Gateway se trouvent dans les dossiers voisins `orders` et `gateway`.
+Le [fichier Compose](../infra/compose.yaml) lance les services corrigés dans le groupe Docker Desktop msoa, avec une image et un conteneur par application. Orders et Gateway se trouvent dans les dossiers voisins `orders` et `gateway`.

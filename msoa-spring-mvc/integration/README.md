@@ -1,17 +1,15 @@
-# Projet MSOA en un conteneur
+# Tests d’intégration MSOA
 
-Le conteneur construit les sources corrigées d’Auth, Catalog, Inventory, Orders, Gateway, Payments, Shipping, Analytics et du frontend. Il lance aussi PostgreSQL, MongoDB, Kafka, RabbitMQ et Keycloak. L’accès est limité aux ports de boucle locale.
+Le fichier `infra/compose.yaml` lance Auth, Catalog, Inventory, Orders, Gateway, Payments, Shipping, Analytics et le frontend, chacun dans son propre conteneur. PostgreSQL, MongoDB, Kafka, RabbitMQ et Keycloak font partie du même groupe Docker Desktop `msoa`.
+
+Depuis `msoa-spring-mvc` :
 
 ```powershell
-docker build -f integration/Dockerfile -t msoa-integration:local .
-$env:MSOA_IMAGE = "msoa-integration:local"
 docker compose -f infra/compose.yaml up -d
-docker compose -f infra/compose.yaml exec -T lab python /opt/msoa/verify.py
+docker compose -f infra/compose.yaml run --rm --no-deps verify
 python integration/verify-pkce.py
 ```
 
-Ouvrir `http://localhost:15173` pour le frontend, `http://localhost:18180` pour Gateway et `http://localhost:18181` pour Keycloak. L’utilisateur de démonstration local est `msoa-lab` et son mot de passe de test est `msoa-local-test-only`. Le frontend utilise Authorization Code avec PKCE. Les identités techniques et les certificats sont générés au démarrage dans le conteneur.
+Le frontend est disponible sur `http://localhost:15173`. L’utilisateur local est `msoa-lab` et son mot de passe de démonstration est `msoa-local-test-only`. Le client frontend utilise Authorization Code avec PKCE. Les mots de passe locaux peuvent être définis dans le fichier `.env`, d’après `.env.example`. PostgreSQL, MongoDB, les brokers et les certificats gRPC utilisent des volumes Docker.
 
-Sur un conteneur neuf, le test crée des commandes par l’API et vérifie la réservation, le conflit de stock, le paiement, l’expédition, les annulations et le remboursement. Il contrôle aussi la déduplication d’une réservation et les indicateurs du Dashboard. Les journaux se trouvent dans `/run/msoa/`. Les données de démonstration sont supprimées lors de la recréation du conteneur.
-
-`probe.py` et `payment-control.py` conservent les scénarios diagnostiques historiques des images envoyées par l’équipe. Le contrôle de la version corrigée utilise `verify.py`.
+Sur un environnement neuf, le test crée les commandes par l’API. Il vérifie la réservation, le conflit de stock, le paiement, l’expédition, l’annulation, le remboursement, la déduplication et le Dashboard. Les scénarios `probe.py` et `payment-control.py` gardent aussi l’historique des diagnostics sur les premières images de l’équipe.

@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: catalog
-        image: example.invalid/msoa/catalog:v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:catalog-v1.2.0
         ports:
         - name: http
           containerPort: 8082
@@ -59,6 +59,8 @@ spec:
               key: catalog
         - name: MONGODB_URI
           value: mongodb://catalog:$(MONGO_CATALOG_PASSWORD)@mongo:27017/catalog_db?authSource=catalog_db
+        - name: JWT_JWKS_URI
+          value: http://keycloak:8080/realms/msoa/protocol/openid-connect/certs
         envFrom:
         - configMapRef:
             name: msoa-urls

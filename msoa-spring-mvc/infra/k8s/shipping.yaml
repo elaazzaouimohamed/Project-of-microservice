@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: shipping
-        image: example.invalid/msoa/shipping:v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:shipping-v1.2.0
         ports:
         - name: http
           containerPort: 8086
@@ -75,6 +75,25 @@ spec:
             secretKeyRef:
               name: msoa-secrets
               key: rabbitmq
+        - name: SHIPPING_ORDERS_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: shipping-client
+        - name: SPRING_PROFILES_ACTIVE
+          value: lab
+        - name: SHIPPING_SECURITY_MODE
+          value: jwt
+        - name: SHIPPING_SECURITY_ISSUER
+          value: $(JWT_ISSUER)
+        - name: SHIPPING_SECURITY_JWKS
+          value: http://keycloak:8080/realms/msoa/protocol/openid-connect/certs
+        - name: SHIPPING_SECURITY_AUDIENCE
+          value: msoa-api
+        - name: SHIPPING_ORDERS_OAUTH_TOKEN_URL
+          value: http://keycloak:8080/realms/msoa/protocol/openid-connect/token
+        - name: SHIPPING_ORDERS_OAUTH_CLIENT_ID
+          value: msoa-shipping-internal
         envFrom:
         - configMapRef:
             name: msoa-urls

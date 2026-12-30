@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: order
-        image: mohamedelaazzaoui00/project-of-microservice:orders-spring-mvc-v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:orders-v1.2.0
         ports:
         - name: http
           containerPort: 8084
@@ -69,6 +69,17 @@ spec:
           value: never
         - name: INVENTORY_GRPC_TARGET
           value: inventory:50051
+        - name: SERVICES_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: orders-client
+        - name: INVENTORY_STOCK_IDEMPOTENT
+          value: 'true'
+        - name: SERVICES_OAUTH_TOKEN_URL
+          value: http://keycloak:8080/realms/msoa/protocol/openid-connect/token
+        - name: SERVICES_OAUTH_CLIENT_ID
+          value: msoa-orders-internal
         livenessProbe:
           tcpSocket:
             port: http

@@ -1,12 +1,12 @@
 # Répliques Kubernetes dans kind
 
-Le laboratoire reprend l’image Docker Hub du projet, avec une commande distincte pour chaque Deployment. Le cluster lance Auth, Catalog, Inventory, Orders, Gateway, Payments, Shipping, Analytics et le frontend dans des pods séparés. PostgreSQL, MongoDB, RabbitMQ, Kafka et Keycloak ont chacun leur propre Deployment à une instance.
+Le laboratoire reprend les images Docker Hub individuelles, avec une image et un Deployment par application. Le cluster lance Auth, Catalog, Inventory, Orders, Gateway, Payments, Shipping, Analytics et le frontend dans des pods séparés. PostgreSQL, MongoDB, RabbitMQ, Kafka et Keycloak ont chacun leur propre Deployment à une instance.
 
 Le cluster local utilise deux répliques fixes par application après le démarrage initial. Il sert à vérifier le routage et l’intégration sur un nœud kind. Les manifestes Ingress, HPA et mTLS du déploiement cible restent dans `infra/k8s` et `infra/k8s-mtls`.
 
 ## Démarrer et mettre les applications à deux répliques
 
-Depuis `msoa-spring-mvc`, avec Docker, kind, kubectl, Python et PyYAML.
+Depuis `msoa-spring-mvc`, avec Docker, kind, kubectl, Python et PyYAML. Les images individuelles doivent être disponibles dans le registre du projet.
 
 ```powershell
 $k = ".integration-work/msoa-replicas.kubeconfig"
@@ -28,7 +28,7 @@ foreach ($app in $apps) {
 kubectl --kubeconfig $k -n msoa get deployments,pods
 ```
 
-Sur une machine avec peu de mémoire, le Compose Docker peut être arrêté le temps du test pour laisser la place aux pods. L’image du projet peut être récupérée par le cluster depuis Docker Hub.
+Sur une machine avec peu de mémoire, le Compose Docker peut être arrêté le temps du test pour laisser la place aux pods. Le cluster récupère les images de service depuis Docker Hub.
 
 ## Tester le parcours entre les pods
 

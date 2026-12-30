@@ -3,7 +3,6 @@ kind: ConfigMap
 metadata:
   name: msoa-urls
 data:
-  SERVICES_CATALOG_URL: https://catalog:8082
   SERVICES_INVENTORY_URL: https://inventory:8083
   SERVICES_ORDERS_URL: https://order:8084
   SERVICES_PAYMENTS_URL: https://payments:8085
@@ -50,6 +49,8 @@ spec:
           value: internal
         - name: SERVER_SSL_CLIENT_AUTH
           value: need
+        - name: SERVICES_CATALOG_URL
+          value: https://catalog:8443
         volumeMounts:
         - name: internal-tls
           mountPath: /var/run/msoa-tls
@@ -73,20 +74,19 @@ spec:
       containers:
       - name: catalog
         env:
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/tls.crt
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
-          value: file:/var/run/msoa-tls/tls.key
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/ca.crt
-        - name: SERVER_SSL_BUNDLE
-          value: internal
-        - name: SERVER_SSL_CLIENT_AUTH
-          value: need
+        - name: MTLS_ENABLED
+          value: 'true'
+        - name: MTLS_CERT_DIR
+          value: /var/run/msoa-tls
+        - name: MTLS_ALLOWED_CLIENTS
+          value: order
         volumeMounts:
         - name: internal-tls
           mountPath: /var/run/msoa-tls
           readOnly: true
+        ports:
+        - name: mtls
+          containerPort: 8443
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -99,25 +99,22 @@ spec:
       - name: internal-tls
         secret:
           secretName: inventory-tls
+          items:
+          - key: tls.crt
+            path: server.crt
+          - key: tls.key
+            path: server.key
+          - key: ca.crt
+            path: ca.crt
       containers:
       - name: inventory
         env:
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/tls.crt
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
-          value: file:/var/run/msoa-tls/tls.key
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/ca.crt
-        - name: SERVER_SSL_BUNDLE
-          value: internal
-        - name: SERVER_SSL_CLIENT_AUTH
-          value: need
-        - name: GRPC_TLS_CA
-          value: /var/run/msoa-tls/ca.crt
-        - name: GRPC_TLS_CERT
-          value: /var/run/msoa-tls/tls.crt
-        - name: GRPC_TLS_KEY
-          value: /var/run/msoa-tls/tls.key
+        - name: INVENTORY_GRPC_PLAINTEXT
+          value: 'false'
+        - name: INVENTORY_REST_MTLS
+          value: 'true'
+        - name: INVENTORY_TLS_DIR
+          value: /var/run/msoa-tls
         volumeMounts:
         - name: internal-tls
           mountPath: /var/run/msoa-tls
@@ -137,20 +134,34 @@ spec:
       containers:
       - name: payments
         env:
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/tls.crt
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
-          value: file:/var/run/msoa-tls/tls.key
-        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
-          value: file:/var/run/msoa-tls/ca.crt
-        - name: SERVER_SSL_BUNDLE
-          value: internal
-        - name: SERVER_SSL_CLIENT_AUTH
-          value: need
+        - name: ORDERS_URL
+          value: https://order:8084
+        - name: ORDERS_CA
+          value: /var/run/msoa-tls/ca.crt
+        - name: ORDERS_CERT
+          value: /var/run/msoa-tls/tls.crt
+        - name: ORDERS_KEY
+          value: /var/run/msoa-tls/tls.key
         volumeMounts:
         - name: internal-tls
           mountPath: /var/run/msoa-tls
           readOnly: true
+        command:
+        - uvicorn
+        - main:app
+        args:
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8085'
+        - --ssl-certfile
+        - /var/run/msoa-tls/tls.crt
+        - --ssl-keyfile
+        - /var/run/msoa-tls/tls.key
+        - --ssl-ca-certs
+        - /var/run/msoa-tls/ca.crt
+        - --ssl-cert-reqs
+        - '2'
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -176,7 +187,23 @@ spec:
           value: internal
         - name: SERVER_SSL_CLIENT_AUTH
           value: need
+        - name: SPRING_PROFILES_ACTIVE
+          value: lab,mtls
+        - name: ORDERS_URL
+          value: https://order:8084
+        - name: TLS_DIR
+          value: /var/run/msoa-tls
         volumeMounts:
         - name: internal-tls
           mountPath: /var/run/msoa-tls
           readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  ports:
+  - name: mtls
+    port: 8443
+    targetPort: mtls

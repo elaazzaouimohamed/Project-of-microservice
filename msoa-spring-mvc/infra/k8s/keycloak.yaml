@@ -84,10 +84,40 @@ spec:
               name: msoa-secrets
               key: keycloak-admin
         volumeMounts:
-        - name: realm
+        - name: rendered-realm
           mountPath: /opt/keycloak/data/import
           readOnly: true
       volumes:
       - name: realm
         configMap:
           name: keycloak-realm
+      - name: rendered-realm
+        emptyDir: {}
+      initContainers:
+      - name: render-realm
+        image: python:3.12-slim
+        command:
+        - python
+        - /input/keycloak-init.py
+        volumeMounts:
+        - name: realm
+          mountPath: /input
+          readOnly: true
+        - name: rendered-realm
+          mountPath: /output
+        env:
+        - name: MSOA_ORDERS_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: orders-client
+        - name: MSOA_PAYMENTS_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: payments-client
+        - name: MSOA_SHIPPING_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: shipping-client

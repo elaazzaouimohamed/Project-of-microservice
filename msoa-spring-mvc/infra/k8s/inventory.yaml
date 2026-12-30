@@ -33,7 +33,7 @@ spec:
     spec:
       containers:
       - name: inventory
-        image: example.invalid/msoa/inventory:v1.0.0
+        image: mohamedelaazzaoui00/project-of-microservice:inventory-v1.2.0
         ports:
         - name: http
           containerPort: 8083
@@ -71,6 +71,16 @@ spec:
               key: inventory
         - name: GRPC_SERVER_PORT
           value: '50051'
+        - name: DB_HOST
+          value: postgres
+        - name: DB_PORT
+          value: '5432'
+        - name: DB_NAME
+          value: inventory_db
+        - name: KAFKA_SERVER
+          value: kafka:29092
+        - name: INVENTORY_GRPC_PLAINTEXT
+          value: 'true'
         envFrom:
         - configMapRef:
             name: msoa-urls
