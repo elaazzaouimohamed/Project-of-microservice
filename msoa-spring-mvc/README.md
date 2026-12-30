@@ -33,23 +33,25 @@ Le namespace est `msoa`. Les manifests créent Kafka KRaft avec les topics `orde
 
 Le cluster doit disposer d’une StorageClass par défaut, d’un contrôleur compatible avec la classe Ingress `nginx` et d’un Metrics Server compatible avec sa version. L’Ingress du TP retire le préfixe `/backend`. [Guide du contrôleur Ingress du TP](https://kubernetes.github.io/ingress-nginx/deploy/) · [Installation de Metrics Server](https://kubernetes-sigs.github.io/metrics-server/)
 
-1. Construire les deux images Kubernetes à partir du même Dockerfile. Les rendre accessibles aux nœuds via le registre de l’équipe ou par import dans un cluster de TP.
+1. Les manifestes utilisent les images suivantes sur Docker Hub.
 
-   ```powershell
-   docker build --target orders -t registre-equipe/msoa/order:1.0.0 .
-   docker build --target gateway -t registre-equipe/msoa/gateway:1.0.0 .
-   ```
+   | Service | Image |
+   |---|---|
+   | Orders | `mohamedelaazzaoui00/project-of-microservice:orders-spring-mvc-v1.0.0` |
+   | API Gateway | `mohamedelaazzaoui00/project-of-microservice:gateway-spring-mvc-v1.0.0` |
 
-2. Remplacer les références `example.invalid/msoa/*` dans les manifestes, ou déclarer les substitutions ci-dessous dans `infra/k8s/kustomization.yaml` pour utiliser des images réelles.
+   Le Dockerfile fournit les cibles `orders` et `gateway` pour reconstruire ces images.
+
+2. Remplacer les références `example.invalid/msoa/*` par les images de l’équipe. Les substitutions peuvent être déclarées dans `infra/k8s/kustomization.yaml`.
 
    ```yaml
    images:
-     - name: example.invalid/msoa/order
-       newName: registre-equipe/msoa/order
+     - name: example.invalid/msoa/auth
+       newName: registre-equipe/msoa/auth
        newTag: "1.0.0"
    ```
 
-   Appliquer la même substitution à Gateway, Auth, Catalog, Inventory, Payments, Shipping, Dashboard et Frontend avec leurs références respectives. Ajuster les variables des images tierces si leur contrat de configuration diffère. L’image frontend doit utiliser `/backend` comme base API. Avec Vite, définir cette valeur lors du build si elle est intégrée au bundle.
+   Appliquer la même substitution à Catalog, Inventory, Payments, Shipping, Dashboard et Frontend. Ajuster leurs variables si leur contrat de configuration diffère. L’image frontend doit utiliser `/backend` comme base API. Avec Vite, définir cette valeur lors du build si elle est intégrée au bundle.
 
 3. Copier `infra/k8s/secrets.env.example` en `infra/k8s/secrets-local.env` et remplir toutes les valeurs. Utiliser des caractères alphanumériques pour le mot de passe Catalog, qui entre dans une URI MongoDB. Créer les secrets de données et d’Ingress. Les deux certificats HTTPS doivent couvrir les noms correspondants.
 
