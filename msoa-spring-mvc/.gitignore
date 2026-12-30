@@ -1,0 +1,5 @@
+**/target/
+.env
+*.tmp
+infra/k8s/*-local.yaml
+infra/k8s/*-local.env

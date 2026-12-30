@@ -1,0 +1,182 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: msoa-urls
+data:
+  SERVICES_CATALOG_URL: https://catalog:8082
+  SERVICES_INVENTORY_URL: https://inventory:8083
+  SERVICES_ORDERS_URL: https://order:8084
+  SERVICES_PAYMENTS_URL: https://payments:8085
+  SERVICES_SHIPPING_URL: https://shipping:8086
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: gateway-tls
+      containers:
+      - name: gateway
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: mtls
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: order-tls
+      containers:
+      - name: order
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: mtls
+        - name: SERVER_SSL_BUNDLE
+          value: internal
+        - name: SERVER_SSL_CLIENT_AUTH
+          value: need
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true
+        readinessProbe:
+          httpGet: null
+          tcpSocket:
+            port: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: catalog-tls
+      containers:
+      - name: catalog
+        env:
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/tls.crt
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+          value: file:/var/run/msoa-tls/tls.key
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/ca.crt
+        - name: SERVER_SSL_BUNDLE
+          value: internal
+        - name: SERVER_SSL_CLIENT_AUTH
+          value: need
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: inventory-tls
+      containers:
+      - name: inventory
+        env:
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/tls.crt
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+          value: file:/var/run/msoa-tls/tls.key
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/ca.crt
+        - name: SERVER_SSL_BUNDLE
+          value: internal
+        - name: SERVER_SSL_CLIENT_AUTH
+          value: need
+        - name: GRPC_TLS_CA
+          value: /var/run/msoa-tls/ca.crt
+        - name: GRPC_TLS_CERT
+          value: /var/run/msoa-tls/tls.crt
+        - name: GRPC_TLS_KEY
+          value: /var/run/msoa-tls/tls.key
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: payments-tls
+      containers:
+      - name: payments
+        env:
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/tls.crt
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+          value: file:/var/run/msoa-tls/tls.key
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/ca.crt
+        - name: SERVER_SSL_BUNDLE
+          value: internal
+        - name: SERVER_SSL_CLIENT_AUTH
+          value: need
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+spec:
+  template:
+    spec:
+      volumes:
+      - name: internal-tls
+        secret:
+          secretName: shipping-tls
+      containers:
+      - name: shipping
+        env:
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/tls.crt
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+          value: file:/var/run/msoa-tls/tls.key
+        - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_TRUSTSTORE_CERTIFICATE
+          value: file:/var/run/msoa-tls/ca.crt
+        - name: SERVER_SSL_BUNDLE
+          value: internal
+        - name: SERVER_SSL_CLIENT_AUTH
+          value: need
+        volumeMounts:
+        - name: internal-tls
+          mountPath: /var/run/msoa-tls
+          readOnly: true

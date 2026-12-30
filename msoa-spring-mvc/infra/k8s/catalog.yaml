@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+  - name: http
+    port: 8082
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+      - name: catalog
+        image: example.invalid/msoa/catalog:v1.0.0
+        ports:
+        - name: http
+          containerPort: 8082
+        readinessProbe:
+          tcpSocket:
+            port: http
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+        env:
+        - name: SERVER_PORT
+          value: '8082'
+        - name: MONGO_HOST
+          value: mongo
+        - name: MONGO_DATABASE
+          value: catalog_db
+        - name: MONGO_USER
+          value: catalog
+        - name: MONGO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: msoa-secrets
+              key: catalog
+        - name: SPRING_DATA_MONGODB_URI
+          value: mongodb://catalog:$(MONGO_PASSWORD)@mongo:27017/catalog_db?authSource=catalog_db
+        envFrom:
+        - configMapRef:
+            name: msoa-urls
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: catalog
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: catalog
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70

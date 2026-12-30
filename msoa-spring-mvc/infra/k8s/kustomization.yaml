@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: msoa
+resources:
+  - namespace.yaml
+  - databases.yaml
+  - brokers.yaml
+  - keycloak.yaml
+  - ingress.yaml
+  - gateway.yaml
+  - auth.yaml
+  - catalog.yaml
+  - inventory.yaml
+  - order.yaml
+  - payments.yaml
+  - shipping.yaml
+  - dashboard.yaml
+  - frontend.yaml
+configMapGenerator:
+  - name: postgres-init
+    files:
+      - postgres-init.sh
+  - name: mongo-init
+    files:
+      - mongo-init.js
+  - name: keycloak-realm
+    files:
+      - realm.json
+  - name: orders-schema
+    files:
+      - orders.sql

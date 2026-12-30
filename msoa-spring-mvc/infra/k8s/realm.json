@@ -1,0 +1,66 @@
+{
+  "realm": "msoa",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER"
+      },
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "PAYMENTS"
+      },
+      {
+        "name": "SHIPPING"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "msoa-api",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "msoa-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "msoa-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "msoa-frontend",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://msoa.test/*",
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "webOrigins": [
+        "https://msoa.test",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "roles",
+        "profile",
+        "email",
+        "msoa-api"
+      ]
+    }
+  ]
+}
